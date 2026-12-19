@@ -256,6 +256,7 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     if (session?.uid) {
       const user = store.data.users.find((u) => u.id === session.uid);
       if (user && !user.banned) req.user = user;
+      if (user && user.banned) req.bannedUser = user;
     }
     const adminSession = tokens.verify(cookies[ADMIN_COOKIE]);
     req.isAdmin = Boolean(adminSession?.admin);
@@ -263,6 +264,7 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
   });
 
   const requireUser = (req, res, next) => {
+    if (req.bannedUser) return res.status(403).json({ error: 'banned', message: 'حسابك محظور حاليًا' });
     if (!req.user) return res.status(401).json({ error: 'unauthorized', message: 'يجب تسجيل الدخول أولًا' });
     next();
   };
@@ -563,9 +565,10 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
   });
 
   app.post('/api/integrations/youtube/manual', requireUser, (req, res) => {
-    const channel = cleanText(req.body?.channel, 120);
+    const channel = cleanText(req.body?.channelUrl || req.body?.channel, 300);
     if (channel.length < 2) return res.status(400).json({ error: 'invalid_channel', message: 'اكتب اسم القناة أو رابطها' });
-    req.user.youtube = { channel, linkedAt: new Date().toISOString(), method: 'manual' };
+    const url = channel.startsWith('/') ? channel : safeUrl(channel)?.toString() || channel;
+    req.user.youtube = { channel, url, linkedAt: new Date().toISOString(), method: 'manual' };
     store.save();
     res.json({ user: publicUser(req.user) });
   });
@@ -653,10 +656,31 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     res.json({ reels });
   });
 
+  function youtubeToEmbed(rawUrl) {
+    if (!rawUrl) return null;
+    let u;
+    try {
+      u = new URL(rawUrl);
+    } catch {
+      return null;
+    }
+    const host = u.hostname.replace(/^www\.|^m\./, '');
+    let vid = null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') vid = u.searchParams.get('v');
+      else if (u.pathname.startsWith('/shorts/')) vid = u.pathname.split('/')[2];
+      else if (u.pathname.startsWith('/embed/') || u.pathname.startsWith('/live/')) vid = u.pathname.split('/')[2];
+    } else if (host === 'youtu.be') {
+      vid = u.pathname.split('/')[1];
+    }
+    if (!vid || !/^[A-Za-z0-9_-]{6,20}$/.test(vid)) return null;
+    return `https://www.youtube.com/embed/${vid}`;
+  }
+
   app.post('/api/reels', requireUser, maintenanceBlock, (req, res) => {
     const caption = cleanText(req.body?.caption, 400);
     const videoUrl = req.body?.videoUrl ? cleanText(req.body.videoUrl, 500) : null;
-    const embedUrl = req.body?.embedUrl ? cleanText(req.body.embedUrl, 500) : null;
+    const embedUrl = (req.body?.embedUrl ? cleanText(req.body.embedUrl, 500) : null) || youtubeToEmbed(videoUrl);
     if (!caption && !videoUrl && !embedUrl) return res.status(400).json({ error: 'empty_reel', message: 'أضف وصفًا أو فيديو' });
     if (videoUrl && !videoUrl.startsWith('/api/uploads/') && !safeUrl(videoUrl)) {
       return res.status(400).json({ error: 'invalid_video', message: 'رابط الفيديو غير صالح' });
@@ -1059,6 +1083,10 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
   });
 
   app.get('/api/resources', (req, res) => {
+    res.json({ resources: store.data.resources });
+  });
+
+  app.get('/api/explorer/resources', (req, res) => {
     res.json({ resources: store.data.resources });
   });
 
