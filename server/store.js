@@ -34,6 +34,8 @@ const DEFAULT_PROVIDERS = [
   { id: 'pcloud', name: 'pCloud', description: 'مساحة سحابية إضافية', freeQuota: '10 GB', envKeys: ['PCLOUD_ACCESS_TOKEN'], connected: false },
   { id: 'supabase', name: 'Supabase Storage', description: 'مساحة سحابية من Supabase (طبقة مجانية)', freeQuota: '1 GB', envKeys: ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], connected: false },
   { id: 'cloudflare_r2', name: 'Cloudflare R2', description: 'تخزين Cloudflare R2 المتوافق مع S3', freeQuota: '10 GB', envKeys: ['CLOUDFLARE_R2_ENDPOINT', 'CLOUDFLARE_R2_ACCESS_KEY_ID', 'CLOUDFLARE_R2_SECRET_ACCESS_KEY', 'CLOUDFLARE_R2_BUCKET'], connected: false },
+  { id: 'github', name: 'GitHub Storage', description: 'حفظ الملفات في مستودع GitHub خاص أو عام', freeQuota: 'مساحة المستودع', envKeys: ['GITHUB_STORAGE_TOKEN', 'GITHUB_STORAGE_REPO'], connected: false },
+  { id: 'telegram', name: 'Telegram Storage', description: 'حفظ الملفات عبر بوت تيليجرام (مجاني)', freeQuota: 'غير محدود عمليًا للبوت', envKeys: ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID'], connected: false },
 ];
 
 function emptyDb() {

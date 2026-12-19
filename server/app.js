@@ -1326,12 +1326,52 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     return { providerId: `${bucket}/${keyName}` };
   }
 
+  async function mirrorToGitHub(buffer, name) {
+    const token = process.env.GITHUB_STORAGE_TOKEN;
+    const repo = process.env.GITHUB_STORAGE_REPO;
+    const dir = String(process.env.GITHUB_STORAGE_PATH || 'media').replace(/^\/+|\/+$/g, '');
+    if (!token || !repo) throw new Error('github storage not configured');
+    const safeName = name.replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'file';
+    const filePath = `${dir}/GoodTeen-${Date.now()}-${safeName}`;
+    const res = await fetchWithTimeout(`https://api.github.com/repos/${repo}/contents/${filePath}`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ message: `GoodTeen upload ${safeName}`, content: buffer.toString('base64') }),
+    }, 25000);
+    if (!res.ok) throw new Error(`github upload ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    return { providerId: data?.content?.path || filePath };
+  }
+
+  async function mirrorToTelegram(buffer, name, mime) {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_CHAT_ID;
+    if (!token || !chatId) throw new Error('telegram not configured');
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    form.append('caption', `GoodTeen: ${name}`.slice(0, 900));
+    form.append('document', new Blob([buffer], { type: mime || 'application/octet-stream' }), name || 'file');
+    const res = await fetchWithTimeout(`https://api.telegram.org/bot${token}/sendDocument`, { method: 'POST', body: form }, 25000);
+    if (!res.ok) throw new Error(`telegram upload ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    const fileId = data?.result?.document?.file_id || data?.result?.document?.file_unique_id;
+    if (!fileId) throw new Error('telegram upload rejected');
+    return { providerId: fileId };
+  }
+
   const mirrorHandlers = {
     google_drive: mirrorToGoogleDrive,
     dropbox: mirrorToDropbox,
     onedrive: mirrorToOneDrive,
     supabase: mirrorToSupabase,
     cloudflare_r2: mirrorToCloudflareR2,
+    github: mirrorToGitHub,
+    telegram: mirrorToTelegram,
   };
 
   app.get('/api/storage/providers', (req, res) => {
