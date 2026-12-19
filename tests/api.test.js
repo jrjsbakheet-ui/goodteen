@@ -122,9 +122,9 @@ test('registration, login, session and validation', async () => {
   assert.equal(r.status, 201);
   bobId = r.data.user.id;
 
-  let dup = await makeClient().req('POST', '/api/auth/register', { name: 'X', username: 'alice', password: 'secret1' });
+  let dup = await makeClient().req('POST', '/api/auth/register', { name: 'متنكر', username: 'alice', password: 'secret1' });
   assert.equal(dup.status, 409);
-  let weak = await makeClient().req('POST', '/api/auth/register', { name: 'X', username: 'weak1', password: '123' });
+  let weak = await makeClient().req('POST', '/api/auth/register', { name: 'متنكر', username: 'weak1', password: '123' });
   assert.equal(weak.status, 400);
 
   r = await alice.req('GET', '/api/auth/me');
