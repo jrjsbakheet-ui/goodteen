@@ -107,7 +107,7 @@ export function publicUser(u) {
     role: u.role,
     linked: {
       google: u.google ? { email: u.google.email, name: u.google.name, linkedAt: u.google.linkedAt } : null,
-      youtube: u.youtube ? { channel: u.youtube.channel, linkedAt: u.youtube.linkedAt } : null,
+      youtube: u.youtube ? { channel: u.youtube.channel, url: u.youtube.url || u.youtube.channel, linkedAt: u.youtube.linkedAt } : null,
     },
     createdAt: u.createdAt,
   };
