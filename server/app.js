@@ -1436,6 +1436,17 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
   });
 
   // admin content moderation (full control: delete / edit anything)
+  app.get('/api/admin/content', (req, res) => {
+    const byNew = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
+    res.json({
+      posts: [...store.data.posts].sort(byNew).map((p) => ({ id: p.id, text: p.text, mediaUrl: p.mediaUrl || null, author: userRef(p.authorId), createdAt: p.createdAt, likeCount: (p.likes || []).length, commentCount: (p.comments || []).length })),
+      reels: [...store.data.reels].sort(byNew).map((r) => ({ id: r.id, caption: r.caption, videoUrl: r.videoUrl || null, embedUrl: r.embedUrl || null, author: userRef(r.authorId), createdAt: r.createdAt, views: r.views || 0, likeCount: (r.likes || []).length })),
+      moments: [...store.data.moments].sort(byNew).map((m) => ({ id: m.id, text: m.text, author: userRef(m.authorId), createdAt: m.createdAt, expiresAt: m.expiresAt })),
+      rooms: store.data.rooms.map(serializeRoom),
+      lives: store.data.lives.map(serializeLive),
+    });
+  });
+
   app.delete('/api/admin/posts/:postId', (req, res) => {
     const before = store.data.posts.length;
     store.data.posts = store.data.posts.filter((p) => p.id !== req.params.postId);
