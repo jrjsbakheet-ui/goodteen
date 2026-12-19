@@ -244,14 +244,14 @@ export default function App() {
   const [tab, setTab] = useState(readTab());
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [toast, setToastState] = useState('');
+  const [toastMsg, setToastMsg] = useState('');
   const toastTimer = useRef(null);
   const [adminAuthed, setAdminAuthed] = useState(false);
 
   const toast = useCallback((msg) => {
-    setToastState(msg);
+    setToastMsg(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastState(''), 2600);
+    toastTimer.current = setTimeout(() => setToastMsg(''), 2600);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -370,7 +370,7 @@ export default function App() {
         }}
       />
       {profileOpen && ctx.user && <ProfileModal ctx={ctx} onClose={() => setProfileOpen(false)} />}
-      {toast && <div className="toast">{toast}</div>}
+      {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
   );
 }
