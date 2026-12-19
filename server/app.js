@@ -1268,7 +1268,71 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     return { providerId: data.id };
   }
 
-  const mirrorHandlers = { google_drive: mirrorToGoogleDrive, dropbox: mirrorToDropbox, onedrive: mirrorToOneDrive };
+  async function mirrorToSupabase(buffer, name, mime) {
+    const base = String(process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const bucket = process.env.SUPABASE_BUCKET || 'goodteen';
+    if (!base || !key) throw new Error('supabase not configured');
+    const safeName = name.replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(0, 80);
+    const objectPath = `${bucket}/GoodTeen-${Date.now()}-${safeName}`;
+    const res = await fetchWithTimeout(`${base}/storage/v1/object/${objectPath.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': mime || 'application/octet-stream',
+        'x-upsert': 'true',
+      },
+      body: buffer,
+    }, 20000);
+    if (!res.ok) throw new Error(`supabase upload ${res.status}`);
+    return { providerId: objectPath };
+  }
+
+  async function mirrorToCloudflareR2(buffer, name, mime) {
+    const endpoint = String(process.env.CLOUDFLARE_R2_ENDPOINT || '').replace(/\/+$/, '');
+    const bucket = process.env.CLOUDFLARE_R2_BUCKET;
+    const accessKey = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
+    const secretKey = process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;
+    if (!endpoint || !bucket || !accessKey || !secretKey) throw new Error('r2 not configured');
+    const safeName = name.replace(/[^\w.\-]+/g, '_').slice(0, 80);
+    const keyName = `GoodTeen-${Date.now()}-${safeName}`;
+    const url = new URL(`${endpoint}/${bucket}/${keyName}`);
+    const region = 'auto';
+    const service = 's3';
+    const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const payloadHash = crypto.createHash('sha256').update(buffer).digest('hex');
+    const canonicalHeaders = `host:${url.host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
+    const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+    const canonicalRequest = `PUT\n${url.pathname}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
+    const scope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${crypto.createHash('sha256').update(canonicalRequest).digest('hex')}`;
+    const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+    const signingKey = hmac(hmac(hmac(hmac(`AWS4${secretKey}`, dateStamp), region), service), 'aws4_request');
+    const signature = crypto.createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+    const authorization = `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+    const res = await fetchWithTimeout(url.toString(), {
+      method: 'PUT',
+      headers: {
+        Authorization: authorization,
+        'x-amz-content-sha256': payloadHash,
+        'x-amz-date': amzDate,
+        'Content-Type': mime || 'application/octet-stream',
+      },
+      body: buffer,
+    }, 20000);
+    if (!res.ok) throw new Error(`r2 upload ${res.status}`);
+    return { providerId: `${bucket}/${keyName}` };
+  }
+
+  const mirrorHandlers = {
+    google_drive: mirrorToGoogleDrive,
+    dropbox: mirrorToDropbox,
+    onedrive: mirrorToOneDrive,
+    supabase: mirrorToSupabase,
+    cloudflare_r2: mirrorToCloudflareR2,
+  };
 
   app.get('/api/storage/providers', (req, res) => {
     res.json(integrationStatus().storage);

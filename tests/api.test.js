@@ -429,8 +429,13 @@ test('admin gate: password required, wrong password rejected, full control works
   assert.equal(r.status, 200);
   r = await alice.req('POST', '/api/feed', { text: 'أثناء الصيانة' });
   assert.equal(r.status, 503);
-  r = await anon.req('POST', '/api/feed', { text: 'من الإدارة أثناء الصيانة' });
+  // the admin can still post while maintenance is on (admin cookie + logged-in user)
+  const prevAdmin = alice.jar.get('gt_admin');
+  alice.jar.set('gt_admin', anon.jar.get('gt_admin'));
+  r = await alice.req('POST', '/api/feed', { text: 'من الإدارة أثناء الصيانة' });
   assert.equal(r.status, 201);
+  if (prevAdmin) alice.jar.set('gt_admin', prevAdmin);
+  else alice.jar.delete('gt_admin');
   r = await anon.req('PATCH', '/api/admin/settings', { maintenance: false });
   assert.equal(r.status, 200);
 

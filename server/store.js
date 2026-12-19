@@ -32,6 +32,8 @@ const DEFAULT_PROVIDERS = [
   { id: 'dropbox', name: 'Dropbox', description: '2 جيجابايت مجانية وتكامل سهل', freeQuota: '2 GB', envKeys: ['DROPBOX_ACCESS_TOKEN'], connected: false },
   { id: 'onedrive', name: 'OneDrive', description: '5 جيجابايت مجانية من مايكروسوفت', freeQuota: '5 GB', envKeys: ['ONEDRIVE_ACCESS_TOKEN'], connected: false },
   { id: 'pcloud', name: 'pCloud', description: 'مساحة سحابية إضافية', freeQuota: '10 GB', envKeys: ['PCLOUD_ACCESS_TOKEN'], connected: false },
+  { id: 'supabase', name: 'Supabase Storage', description: 'مساحة سحابية من Supabase (طبقة مجانية)', freeQuota: '1 GB', envKeys: ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'], connected: false },
+  { id: 'cloudflare_r2', name: 'Cloudflare R2', description: 'تخزين Cloudflare R2 المتوافق مع S3', freeQuota: '10 GB', envKeys: ['CLOUDFLARE_R2_ENDPOINT', 'CLOUDFLARE_R2_ACCESS_KEY_ID', 'CLOUDFLARE_R2_SECRET_ACCESS_KEY', 'CLOUDFLARE_R2_BUCKET'], connected: false },
 ];
 
 function emptyDb() {
@@ -109,6 +111,8 @@ export function publicUser(u) {
       google: u.google ? { email: u.google.email, name: u.google.name, linkedAt: u.google.linkedAt } : null,
       youtube: u.youtube ? { channel: u.youtube.channel, url: u.youtube.url || u.youtube.channel, linkedAt: u.youtube.linkedAt } : null,
     },
+    google: u.google ? { email: u.google.email, name: u.google.name, linkedAt: u.google.linkedAt } : null,
+    youtube: u.youtube ? { channel: u.youtube.channel, url: u.youtube.url || u.youtube.channel, linkedAt: u.youtube.linkedAt } : null,
     createdAt: u.createdAt,
   };
 }
