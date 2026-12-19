@@ -1,0 +1,7 @@
+run = "npm install && npm run build && npm start"
+entrypoint = "server/index.js"
+modules = ["nodejs-22"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80

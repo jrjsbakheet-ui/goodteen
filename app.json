@@ -1,0 +1,22 @@
+{
+  "name": "GoodTeen",
+  "description": "منصة اجتماعية للمراهقين بواجهة عربية",
+  "stack": "container",
+  "env": {
+    "NODE_ENV": {
+      "value": "production"
+    },
+    "ADMIN_PASSWORD": {
+      "description": "كلمة مرور لوحة الإدارة",
+      "required": true
+    },
+    "DATA_DIR": {
+      "value": "/app/data"
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1
+    }
+  }
+}
