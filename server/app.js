@@ -332,7 +332,7 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
       gradient: r.gradient || GRADIENTS[0],
       views: r.views || 0,
       likeCount: (r.likes || []).length,
-      liked: Boolean(req.user?.id && (r.likes || []).includes(req.user.id)),
+      liked: Boolean(reqUserIdHolder.value && (r.likes || []).includes(reqUserIdHolder.value)),
       createdAt: r.createdAt,
     };
   }
@@ -373,6 +373,8 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
       user: req.user ? publicUser(req.user) : null,
       adminSession: req.isAdmin,
       integrations: integrationStatus(),
+      storage: integrationStatus().storage,
+      ai: integrationStatus().ai,
     });
   });
 
@@ -390,11 +392,13 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     return {
       google: {
         configured: googleConfigured,
+        status: googleConfigured ? 'connected' : 'needs_setup',
         requiredEnv: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
         redirectPath: '/api/integrations/google/callback',
       },
       youtube: {
         configured: googleConfigured,
+        status: googleConfigured ? 'connected' : 'needs_setup',
         requiredEnv: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
         manualChannelLink: true,
       },
@@ -482,7 +486,7 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     const status = integrationStatus();
     if (!status.google.configured) {
       return res.status(503).json({
-        error: 'not_configured',
+        error: 'needs_setup',
         message: 'ربط جوجل يحتاج إعداد بيانات OAuth',
         requiredEnv: status.google.requiredEnv,
       });
