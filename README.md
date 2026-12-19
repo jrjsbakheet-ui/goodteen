@@ -30,6 +30,8 @@ npm start   # الخادم يخدم الـ client والـ API على 0.0.0.0:PO
 | pCloud | `PCLOUD_ACCESS_TOKEN` |
 | Supabase Storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, (اختياري) `SUPABASE_BUCKET` (افتراضي `goodteen` — أنشئ الـ bucket من لوحة Supabase) |
 | Cloudflare R2 | `CLOUDFLARE_R2_ENDPOINT`, `CLOUDFLARE_R2_ACCESS_KEY_ID`, `CLOUDFLARE_R2_SECRET_ACCESS_KEY`, `CLOUDFLARE_R2_BUCKET` |
+| GitHub Storage | `GITHUB_STORAGE_TOKEN` (fine-grained PAT بصلاحية Contents Read & Write), `GITHUB_STORAGE_REPO` (مثل `user/repo`)، اختياري `GITHUB_STORAGE_PATH` (افتراضي `media`) |
+| Telegram Storage | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` (أنشئ بوت من @BotFather وأرسل له رسالة، أو أضفه لقناة/جروب) |
 
 عند إضافة المفاتيح في Settings → Environment variables يعرض `/api/status` الخاص بالتنبيه بحالة كل تكامل بصدق (`connected` أو `needs_setup`) بدون إخفاء. كل ملف يُرفع يُخزَّن محليًا ثم يُنسخ تلقائيًا (mirror) لكل خدمات التخزين المهيأة دون أن يظهر ذلك للمستخدم.
 
@@ -47,4 +49,27 @@ npm start   # الخادم يخدم الـ client والـ API على 0.0.0.0:PO
 
 ### GitHub Pages
 
-GitHub Pages يستضيف صفحات ثابتة فقط، وليس خادم Node/Express ولا الـ API ولا المحادثات اللحظية أو البث، لذلك لا يكفي هذا التطبيق بالكامل. التطبيق يُنشر عبر استضافة AppJet (خادم كامل). يمكن استخدام GitHub Pages لصفحة تعريفية فقط إن رغبت.
+GitHub Pages يستضيف صفحات ثابتة فقط، وليس خادم Node/Express ولا الـ API ولا المحادثات اللحظية أو البث، لذلك لا يكفي هذا التطبيق بالكامل. التطبيق يُنشر عبر استضافة AppJet (خادم كامل) أو أي من المنصات التالية. يمكن استخدام GitHub Pages لصفحة تعريفية فقط إن رغبت.
+
+## أكثر من 5 منصات استضافة مجانية
+
+المشروع يحتوي ملفات تهيئة جاهزة؛ كل ما تحتاجه هو حسابك الخاص على المنصة وربط مستودع GitHub (branch: `appjet`) ثم إضافة متغيرات البيئة الاختيارية:
+
+| المنصة | الملف الجاهز | الخطوات المختصرة |
+| --- | --- | --- |
+| AppJet (الحالي) | `Dockerfile` | منشور تلقائيًا على AppJet |
+| Render (Free) | `render.yaml` | New → Blueprint → اختر المستودع (Docker + free plan) |
+| Koyeb (Free) | `Dockerfile` | Create Service → GitHub → Docker → المنفذ 3000 |
+| Railway | `railway.json` + `nixpacks.toml` | New Project → Deploy from GitHub → Dockerfile |
+| Fly.io | `fly.toml` | `fly launch --no-deploy` ثم `fly deploy` |
+| Back4App Containers / Heroku-compatible | `Procfile` + `app.json` | Deploy from GitHub → Container/Dockerfile → أضف `ADMIN_PASSWORD` |
+| Zeabur / Coolify | `nixpacks.toml` أو `Dockerfile` | Deploy من GitHub، المنفذ 3000 |
+| Replit | `.replit` | Import from GitHub ثم Run |
+
+ملاحظات مهمة: الطبقات المجانية تنام بعد فترة خمول، ونظام الملفات غير دائم في معظمها — البيانات (الحسابات والمنشورات والملفات المرفوعة) قد تُفقد عند إعادة النشر إلا إذا استخدمت قرصًا دائمًا (Render Disk / Fly Volume / VPS). على أي منصة أخرى يمكنك تشغيل الأمر:
+
+```bash
+docker build -t goodteen . && docker run -p 3000:3000 -e ADMIN_PASSWORD=your-pass -e DATA_DIR=/home/appjet/data -v goodteen-data:/home/appjet/data goodteen
+```
+
+هذه الملفات لا تنشر شيئًا تلقائيًا على المنصات الخارجية؛ التنشيط يحتاج إنشاء حسابك الخاص على المنصة.
