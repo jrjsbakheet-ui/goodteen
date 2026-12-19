@@ -795,7 +795,9 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
   app.get('/api/rooms/:roomId/stream', requireUser, (req, res) => {
     const room = store.data.rooms.find((r) => r.id === req.params.roomId);
     if (!room) return res.status(404).json({ error: 'not_found' });
-    const client = subscribe(`room:${room.id}`, req, res, { userId: req.user.id });
+    const connId = id('rconn');
+    const client = subscribe(`room:${room.id}`, req, res, { userId: req.user.id, connId });
+    res.write(`event: ready\ndata: ${JSON.stringify({ connId, userId: req.user.id })}\n\n`);
     res.write(`event: presence\ndata: ${JSON.stringify({ members: (room.members || []).map(userRef), live: channelSize(`room:${room.id}`) })}\n\n`);
     req.on('close', () => {
       publish(`room:${room.id}`, 'presence', { members: (room.members || []).map(userRef), live: channelSize(`room:${room.id}`) });
@@ -816,6 +818,30 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
     const payload = { id: msg.id, user: userRef(msg.userId), text: msg.text, at: msg.at };
     publish(`room:${room.id}`, 'message', payload);
     res.status(201).json({ message: payload });
+  });
+
+  // WebRTC voice signaling relay for rooms (mesh: target '*' broadcasts to everyone else)
+  app.post('/api/rooms/:roomId/signal', requireUser, (req, res) => {
+    const room = store.data.rooms.find((r) => r.id === req.params.roomId);
+    if (!room) return res.status(404).json({ error: 'not_found' });
+    const target = cleanText(req.body?.target, 80);
+    const payload = req.body?.payload;
+    const from = cleanText(req.body?.from, 80);
+    if (!target || !payload || !from) return res.status(400).json({ error: 'invalid_signal' });
+    const set = channels.get(`room:${room.id}`);
+    if (!set) return res.json({ ok: true, delivered: 0 });
+    let delivered = 0;
+    for (const client of set) {
+      if (client.connId === from) continue;
+      if (target !== '*' && client.connId !== target) continue;
+      try {
+        client.res.write(`event: signal\ndata: ${JSON.stringify({ from, to: client.connId, payload })}\n\n`);
+        delivered += 1;
+      } catch {
+        /* ignore */
+      }
+    }
+    res.json({ ok: true, delivered });
   });
 
   app.delete('/api/rooms/:roomId', requireUser, maintenanceBlock, (req, res) => {
