@@ -1,0 +1,25 @@
+{
+  "name": "goodteen",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GoodTeen — منصة اجتماعية للمراهقين تجمع المحتوى والريلز واللحظات والغرف الصوتية والبث المباشر والمحادثات في مكان واحد",
+  "scripts": {
+    "dev": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "node --test tests/api.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^5.4.11"
+  }
+}
