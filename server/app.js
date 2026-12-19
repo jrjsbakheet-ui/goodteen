@@ -399,6 +399,11 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
         manualChannelLink: true,
       },
       storage: { activeProvider: store.data.settings.storageProvider, providers },
+      ai: {
+        configured: Boolean(process.env.OPENAI_API_KEY),
+        requiredEnv: ['OPENAI_API_KEY'],
+        model: process.env.AI_MODEL || 'gpt-4o-mini',
+      },
     };
   }
 
@@ -1071,6 +1076,67 @@ export function createApp({ dataDir = path.resolve('data'), distDir = path.resol
         message: 'تعذّر فحص الموقع من الخادم',
         error: err.name === 'AbortError' ? 'timeout' : 'fetch_failed',
       });
+    }
+  });
+
+  // ---------- AI assistant (real provider call; honest needs_setup when no key) ----------
+  app.post('/api/ai/chat', requireUser, maintenanceBlock, async (req, res) => {
+    if (!process.env.OPENAI_API_KEY) {
+      return res.status(503).json({
+        error: 'not_configured',
+        message: 'المساعد الذكي يحتاج مفتاح OPENAI_API_KEY في إعدادات البيئة',
+        requiredEnv: ['OPENAI_API_KEY'],
+      });
+    }
+    const rawMessages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+    const history = rawMessages
+      .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: cleanText(m.content, 2000) }));
+    const prompt = cleanText(req.body?.prompt, 2000);
+    if (prompt) history.push({ role: 'user', content: prompt });
+    if (!history.length || history[history.length - 1].role !== 'user') {
+      return res.status(400).json({ error: 'empty_prompt', message: 'اكتب سؤالك أولًا' });
+    }
+    const model = process.env.AI_MODEL || 'gpt-4o-mini';
+    const base = (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+    try {
+      const upstream = await fetchWithTimeout(
+        `${base}/chat/completions`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.6,
+            max_tokens: 700,
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'أنت «مساعد GoodTeen»، مساعد ذكي ودود للمراهقين. أجب بالعربية (أو بلغة المستخدم) بإجابات مفيدة ومختصرة ومحفّزة، وساعد في الدراسة والبرمجة والمشاريع والأسئلة العامة. ارفض بأدب أي طلب مؤذٍ أو غير آمن أو مخالف للقانون، ولا تطلب معلومات شخصية حساسة.',
+              },
+              ...history,
+            ],
+          }),
+        },
+        25000,
+      );
+      if (!upstream.ok) {
+        const detail = await upstream.text().catch(() => '');
+        console.error('[ai] upstream error', upstream.status, detail.slice(0, 200));
+        return res.status(502).json({ error: 'ai_upstream_error', message: 'تعذّر الحصول على رد من مزود الذكاء الاصطناعي', status: upstream.status });
+      }
+      const data = await upstream.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (!reply) return res.status(502).json({ error: 'ai_empty_reply', message: 'لم يصل رد من المزود' });
+      res.json({ reply, model: data.model || model, provider: 'openai-compatible' });
+    } catch (err) {
+      console.error('[ai] request failed', err.message);
+      res.status(504).json({ error: 'ai_timeout', message: 'انتهت مهلة الاتصال بمزود الذكاء الاصطناعي' });
     }
   });
 
